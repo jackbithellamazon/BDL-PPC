@@ -36,7 +36,7 @@ function roasColor(r){
 const MONO=[['var(--blue)','rgba(91,157,255,.14)'],['var(--purple)','rgba(183,148,255,.14)'],['var(--teal)','rgba(52,224,208,.14)'],['var(--green)','rgba(46,229,157,.14)'],['var(--amber)','rgba(255,181,71,.14)'],['var(--coral)','rgba(255,122,138,.14)']];
 function monoLetters(name){const w=(name||'').replace(/[—–-]/g,' ').split(/\s+/).filter(Boolean);return((w[0]?.[0]||'')+(w[1]?.[0]||w[0]?.[1]||'')).toUpperCase();}
 function monoIdx(name){let h=0;for(const ch of(name||''))h=(h*31+ch.charCodeAt(0))>>>0;return h%MONO.length;}
-function monoTile(name,size=32){const[c,bg]=MONO[monoIdx(name)];const fs=Math.round(size*0.36);return`<div class="mono-ic" style="width:${size}px;height:${size}px;background:${bg};color:${c};font-size:${fs}px">${monoLetters(name)}</div>`;}
+function monoTile(name,size=32,letters){const[c,bg]=MONO[monoIdx(name)];const fs=Math.round(size*0.36);return`<div class="mono-ic" style="width:${size}px;height:${size}px;background:${bg};color:${c};font-size:${fs}px">${letters||monoLetters(name)}</div>`;}
 
 /* Copy a value to the clipboard and give brief inline feedback on the clicked element */
 function copyText(t,e){
@@ -3402,6 +3402,51 @@ async function saveChangeEntry(){
   const status2=document.getElementById('clf-status');
   if(status2){status2.textContent='✓ Change saved';status2.style.color='var(--green)';setTimeout(()=>{const s=document.getElementById('clf-status');if(s)s.textContent='';},2500);}
 }
+/* v8.0 — "what did that change do": the campaign's own figures before the change against the
+   first snapshots that START on or after it and run 7 / 14 days past it. Per day, so periods of
+   different lengths compare fairly. A pointer for the review: the staff still mark the outcome. */
+function chgVerdict(ch,campId){
+  const c=(typeof curCamp!=='undefined'&&curCamp&&curCamp.id==campId)?curCamp:(campaigns||[]).find(x=>x.id==campId);
+  if(!c||!ch||!ch.date)return null;
+  const p=String(ch.date).split('-');if(p.length<3)return null;
+  const D=new Date(+p[0],+p[1]-1,+p[2]).getTime(),DAY=86400000;if(!D)return null;
+  const S=(c.snapshots||[]).map(s=>{const a=parseGbPeriod(s.date),b=parseGbPeriodEnd(s.date);
+    return a&&b&&b>=a?{s,a,b,n:Math.round((b-a)/DAY)+1}:null;}).filter(Boolean);
+  const before=S.filter(x=>x.b<D).sort((x,y)=>y.b-x.b||y.a-x.a)[0]||null;
+  const aft=k=>S.filter(x=>x.a>=D&&x.b>=D+(k-1)*DAY).sort((x,y)=>x.b-y.b||x.a-y.a)[0]||null;
+  const a7=aft(7),a14=aft(14);
+  const due=k=>new Date(D+(k-1)*DAY).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  const cmp=A=>{if(!before||!A)return null;
+    const b={sp:before.s.spend/before.n,sa:before.s.sales/before.n},a={sp:A.s.spend/A.n,sa:A.s.sales/A.n};
+    b.ro=b.sp>0?b.sa/b.sp:null;a.ro=a.sp>0?a.sa/a.sp:null;
+    const pc=(x,y)=>y>0?(x-y)/y*100:null,dsp=pc(a.sp,b.sp),dsa=pc(a.sa,b.sa),dro=(a.ro!=null&&b.ro!=null&&b.ro>0)?pc(a.ro,b.ro):null;
+    let v='flat',t;
+    if(before.s.spend+A.s.spend<5){v='thin';t='Too little spend either side to judge.';}
+    else if(a.sp===0&&b.sp>0){v=b.ro!=null&&b.ro<1.5?'good':'flat';t=`No spend since: ${gbp(b.sa)} a day of ad sales stopped with it.`;}
+    else if(dsp==null){v='flat';t='Nothing was being spent before, so there is no before to compare with.';}
+    else if(dsp<=-10){if(dro!=null&&dro>=-5){v='good';t='Less spent and each pound earned the same or more: looks like it worked.';}
+      else{v='bad';t='Sales fell faster than spend: the cut cost more than it saved.';}}
+    else if(dsp>=10){if(dro!=null&&dro>=-5){v='good';t='More spent and it kept earning at the same rate or better: looks like it worked.';}
+      else{v='bad';t='More spent and each pound earned less: not paying back yet.';}}
+    else{if(dro!=null&&dro>=10){v='good';t='Same spend, better return: looks like it worked.';}
+      else if(dro!=null&&dro<=-10){v='bad';t='Same spend, worse return.';}
+      else t='No real change either way.';}
+    return{b,a,dsp,dsa,dro,v,t,per:A.s.date,n:A.n};};
+  return{before,a7,a14,r7:cmp(a7),r14:cmp(a14),due7:due(7),due14:due(14),D};
+}
+function chgVerdictHtml(ch,campId){
+  let V;try{V=chgVerdict(ch,campId);}catch(e){return '';}
+  if(!V)return '';
+  const sp=v=>v==null?'':` (${v>=0?'+':'−'}${fmt(Math.abs(v),0)}%)`,ro=v=>v==null?'—':fmt(v,2)+'×';
+  const row=(lab,R)=>`<div class="cv-r ${R.v}"><span class="cv-k">${lab}</span><span class="cv-v"><b>${R.t}</b> A day: spend ${gbp(R.b.sp)} → ${gbp(R.a.sp)}${sp(R.dsp)}, sales ${gbp(R.b.sa)} → ${gbp(R.a.sa)}${sp(R.dsa)}, ROAS ${ro(R.b.ro)} → ${ro(R.a.ro)}. <i>${_esc(V.before.s.date)} against ${_esc(R.per)}</i></span></div>`;
+  const wait=(lab,d)=>`<div class="cv-r wait"><span class="cv-k">${lab}</span><span class="cv-v">Not yet: needs a snapshot that starts on or after the change and runs to ${d}.</span></div>`;
+  let h;
+  if(!V.before)h=`<div class="cv-r wait"><span class="cv-k">Before</span><span class="cv-v">No snapshot ends before this change, so there is nothing to compare against.</span></div>`;
+  else if(V.r7&&V.r14&&V.a7===V.a14)h=row(V.r14.n>=14?'After 7 and 14 days':'After 7 days',V.r14);
+  else if(!V.r7&&!V.r14)h=`<div class="cv-r wait"><span class="cv-k">Not yet</span><span class="cv-v">Needs a snapshot that starts on or after the change: one running to ${V.due7} gives the 7-day answer, to ${V.due14} the 14-day one.</span></div>`;
+  else h=(V.r7?row('After 7 days',V.r7):wait('After 7 days',V.due7))+(V.r14?row('After 14 days',V.r14):wait('After 14 days',V.due14));
+  return `<div class="cv" title="Worked out from this campaign's snapshots. A pointer for the review: you still mark the outcome."><div class="cv-h">What did it do</div>${h}</div>`;
+}
 function changeEntry(ch, campId, chIdx){
   const ic={'PPC Bid':'⊙','PPC Budget':'£','PPC Keywords':'⌗','Pricing':'฿','Listing':'≣','Stock':'▣','Other':'•'}[ch.type]||'•';
   const today=new Date(); today.setHours(0,0,0,0);
@@ -3456,6 +3501,7 @@ function changeEntry(ch, campId, chIdx){
       <div class="why" style="margin-top:4px"><b>Why:</b> ${ch.why}</div>
       ${ch.goal?`<div class="why" style="margin-top:2px"><b>Goal:</b> ${ch.goal}</div>`:''}
       ${ch.outcomeNote?`<div class="why" style="margin-top:2px"><b>Result:</b> ${ch.outcomeNote}</div>`:''}
+      ${campId!=null?chgVerdictHtml(ch,campId):''}
       <div class="tags" style="margin-top:7px">
         <span class="ctag type">${ch.type}</span>
         ${oc}
@@ -8735,7 +8781,7 @@ function repUnderRun(r,m){
 function repBarTag(r,m){
   const u=repUnderRun(r,m);if(!u||!u.run)return '';
   const b='£'+intf(u.bar),cls=u.run>=3?'b3':u.run===2?'b2':'b1';
-  const txt=u.run>=3?`${u.run} months under ${b}`:u.run===2?`2 months under ${b}`:`Under ${b}`;
+  const txt=u.run===1?`1 month under ${b}`:`${u.run} months under ${b}`;
   const why=u.run>=3?'A quarter or more — raise it.':u.run===2?'Two months running — one more makes it a quarter.':'One month on its own is not a worry.';
   return `<span class="rn-bar ${cls}" title="${_esc(`Real profit under ${b} in ${u.months.join(', ')}. ${why} Not counted: its first month, months it did not sell, and months it was out of season. Change the ${b} in Report settings → Targets.`)}">${txt}</span>`;
 }
@@ -9142,10 +9188,33 @@ function repImpChgHtml(m){
     +chips('Not in this file',gone,k=>`<span class="ic-c" title="${_esc(k)}">${nm(k)}</span>`)
     +chips('Campaigns started',cStart,n=>`<span class="ic-c" title="${_esc(n)}">${cn(n)}</span>`)
     +chips('Missing from this file',cMiss,n=>`<span class="ic-c" title="${_esc(n)}">${cn(n)}</span>`);
+  /* v8.0 — the same change, said in sentences. The new days against the days before, per
+     day, product by product: what ads did, what sales did, and what that did to profit. */
+  let says='';
+  if(extra>0&&dOld>0){
+    const pc=(a,b)=>b>0?(a-b)/b*100:null,sp=v=>(v>=0?'up ':'down ')+fmt(Math.abs(v),0)+'%';
+    const S=Object.keys(cur).filter(k=>by[k]).map(k=>{const c=cur[k],o=by[k];
+      const o1={u:(+o[0]||0)/dOld,s:(+o[1]||0)/dOld,r:(+o[2]||0)/dOld,a:(+o[3]||0)/dOld};
+      const n1={u:((+c.units||0)-(+o[0]||0))/extra,s:((+c.sales||0)-(+o[1]||0))/extra,r:(repRowReal(c)-(+o[2]||0))/extra,a:((+c.ads||0)-(+o[3]||0))/extra};
+      return{k,o:o1,n:n1,dr:n1.r-o1.r,ap:pc(n1.a,o1.a),spc:pc(n1.s,o1.s),big:(+o[1]||0)>=20||(+o[3]||0)>=5};})
+      .filter(x=>x.big&&Math.abs(x.dr)>=0.5&&((x.ap!=null&&Math.abs(x.ap)>=20)||(x.spc!=null&&Math.abs(x.spc)>=25)))
+      .sort((a,b)=>Math.abs(b.dr)-Math.abs(a.dr)).slice(0,5);
+    const line=x=>{const adMv=x.ap!=null&&Math.abs(x.ap)>=20,up=x.dr>0;
+      const facts=[];
+      if(x.o.a>0||x.n.a>0)facts.push(adMv?`ad spend ${sp(x.ap)} (${gbp(x.o.a)} → ${gbp(x.n.a)} a day)`:'ad spend about level');
+      if(x.spc!=null)facts.push(`sales ${sp(x.spc)} (${gbp(x.o.s)} → ${gbp(x.n.s)} a day)`);
+      let so;
+      if(adMv&&x.ap<0)so=up?'so less was spent and more was kept: the cut paid.':'so the cut cost more than it saved.';
+      else if(adMv&&x.ap>0)so=up?'so the extra spend is paying for itself.':'so the extra spend has not come back yet.';
+      else so=up?'with ads level, so this is not an ads effect: price, stock or season.':'with ads level, so ads did not cause it: check price, stock and the Buy Box.';
+      return `<div class="ic-s ${up?'up':'dn'}"><span class="ic-sn" title="${_esc(repName(cur[x.k])||x.k)}" onclick="repAnaOpen('${_esc(x.k)}',this)">${(()=>{let v=null;try{v=repVarTag(cur[x.k]);}catch(e){}return v&&v.t?_esc(_anaName(cur[x.k],18))+' <i>· '+_esc(v.t)+'</i>':nm(x.k);})()}</span><span>${facts.join(', ')}, real profit ${up?'up':'down'} <b>${gbp(Math.abs(x.dr))} a day</b> — ${so}</span></div>`;};
+    if(S.length)says=`<div class="ic-say"><div class="ic-l">What changed, in words · the ${extra} new day${extra===1?'':'s'} against the ${dOld} before, per day</div>${S.map(line).join('')}${extra<7?`<div class="ic-warn">Only ${extra} new day${extra===1?'':'s'}: a pointer, not a verdict. Judge a change on 7 and 14 days.</div>`:''}</div>`;
+  }
   return `<div class="rep-ic"><div class="ic-top"><span class="ic-h">Since the last import · <b>${rngO}</b> → <b>${rngN}</b> ${_anaSh(m.label)}</span><span class="ic-note">${when?'last import '+when+' · ':''}what this file added</span></div>
     <div class="ic-k">${tile('Sales',t.sales,d.sales,gbp)}${tile('Units',t.units,d.units,v=>intf(Math.round(v)))}${tile('Ad spend',t.ads,d.ads,gbp)}${tile('Real profit',t.real,d.real,gbp)}</div>
     ${read?`<div class="ic-read">${read}</div>`:''}
     ${ch.length?`<div class="ic-ch"><span class="ic-l">Sold most since</span>${ch.map(x=>`<span class="ic-c" onclick="repAnaOpen('${_esc(x.k)}',this)">${nm(x.k)} <b class="${x.d>0?'up':'dn'}">${x.d>0?'+':'−'}${gbp(Math.abs(x.d))}</b></span>`).join('')}</div>`:''}
+    ${says}
     ${extraRow?`<div class="ic-ch">${extraRow}</div>`:''}</div>`;
 }
 /* ════ v7.5 — SAME DAYS ════
@@ -10116,23 +10185,23 @@ function renderReport(){
   const adRev=t.adRev;
   const adShare=t.sales?adRev/t.sales*100:0;
   const K=[
-    {k:'sales', l:'Sales',       v:gbp(t.sales),  c:'var(--blue)',  d:dl(t.sales,pt?.sales,true,true,0,true)},
-    {k:'ads',   l:'Ad spend',    v:gbp(t.ads),    c:'var(--amber)', d:dl(t.ads,pt?.ads,false,true,0,true),s:t.sales?fmt(t.ads/t.sales*100,1)+'% of sales':''},
-    {k:'units', l:'Units',       v:intf(t.units), c:'var(--purple)',d:dl(t.units,pt?.units,true,false,0,true),
+    {k:'sales', l:'Sales',       v:gbp(t.sales),  c:'var(--blue)',  d:dl(t.sales,pt?.sales,true,true,0,true),w:pt?gbp(pt.sales):''},
+    {k:'ads',   l:'Ad spend',    v:gbp(t.ads),    c:'var(--amber)', d:dl(t.ads,pt?.ads,false,true,0,true),w:pt?gbp(pt.ads):'',s:t.sales?fmt(t.ads/t.sales*100,1)+'% of sales':''},
+    {k:'units', l:'Units',       v:intf(t.units), c:'var(--purple)',d:dl(t.units,pt?.units,true,false,0,true),w:pt?intf(pt.units):'',
       /* only claim the split when the advertised-units column was actually imported */
       /* the split as a share, not just counts — "27% organic" answers "how much of
          this business do I actually own" in a way two raw numbers do not */
       s:repAdsKnown(m)?(t.units?`${intf(t.organic)} organic (${fmt(t.organic/t.units*100,0)}%) + ${intf(t.adUnits)} ads (${fmt(t.adUnits/t.units*100,0)}%)`
                                :(intf(t.organic)+' organic + '+intf(t.adUnits)+' ads'))
                       :(repAdSpendKnown(m)?'organic / ad split not in this import':'no ads data')},
-    {k:'real',  l:'Real profit', v:gbp(t.real),   c:t.real>=0?'var(--green)':'var(--red)', d:dl(t.real,pt?.real,true,true,0,true),hero:true},
-    {k:'margin',l:'Real margin', v:fmt(margin,1)+'%', c:margin>=15?'var(--green)':margin>=8?'var(--amber)':'var(--red)', d:dl(margin,pmargin,true,false,1),s:'of sales'},
+    {k:'real',  l:'Real profit', v:gbp(t.real),   c:t.real>=0?'var(--green)':'var(--red)', d:dl(t.real,pt?.real,true,true,0,true),w:pt?gbp(pt.real):'',hero:true},
+    {k:'margin',l:'Real margin', v:fmt(margin,1)+'%', c:margin>=15?'var(--green)':margin>=8?'var(--amber)':'var(--red)', d:dl(margin,pmargin,true,false,1),w:pmargin==null?'':fmt(pmargin,1)+'%',s:'of sales'},
     (()=>{const known=repAdsKnown(m),adS=rows0AdSales(m),tgt=cfgTargetRoas();
       const ro=(known&&t.ads)?adS/t.ads:null;
       const pro=(known&&prev&&pt&&pt.ads&&repAdsKnown(prev))?rows0AdSales(prev)/pt.ads:null;
       return{k:'roas',l:'ROAS',v:ro==null?'—':fmt(ro,2)+'×',
         c:ro==null?'var(--text3)':ro>=tgt?'var(--green)':ro>=tgt*0.7?'var(--amber)':'var(--red)',
-        d:ro==null?'':dl(ro,pro,true,false,2),
+        d:ro==null?'':dl(ro,pro,true,false,2),w:pro==null?'':fmt(pro,2)+'×',
         s:ro==null?(t.ads?'ad sales not in this month\u2019s import':'no ad spend')
                   :('target '+fmt(tgt,1)+'× · '+fmt(t.sales?t.ads/t.sales*100:0,1)+'% TACOS')};})(),
     ];
@@ -10155,6 +10224,7 @@ function renderReport(){
       ${x.d||''}
       ${x.s?`<div class="rk-s">${x.s}</div>`:''}
       ${kpiProj(x.k)}
+      ${x.w&&prev?`<div class="rk-was" title="The whole of ${_esc(prev.label)}">${_esc(String(prev.label||'').replace(/\s*20\d\d/,''))} was <b>${x.w}</b></div>`:''}
       ${x.k==='ads'&&t.ads>0?`<button class="rk-ana" onclick="event.stopPropagation();repAnaOpen('__all',this)" title="Every campaign ranked by the sales it produced, what it cost and what it made">Which campaigns sold the most ›</button>`:''}
     </div>`).join('');
 
@@ -10171,6 +10241,7 @@ function renderReport(){
       <div class="rs-bar"><i class="rs-org" style="width:${(100-adShare).toFixed(1)}%"></i><i class="rs-ad" style="width:${adShare.toFixed(1)}%"></i></div>`;
     } else {sbEl.style.display='none';}
   }
+  try{repBrandRender(m);}catch(e){console.warn('brand split',e);}
 
   /* ── P&L across months — the hub's month-on-month storyline ── */
   const mEl=document.getElementById('rep-months');
@@ -10713,6 +10784,7 @@ const roasOf=r=>(+r.ads||0)?((repAdOwn(r)||0)/(+r.ads)):0;   /* v6.6 — own ad 
     </td></tr>`;
   }else{
     const top3=new Set([...rows].sort((a,b)=>repRowReal(b)-repRowReal(a)).slice(0,3).map(r=>(r.asin||'').toUpperCase()));
+    const _tileL=repTileLetters(rows);
     body.innerHTML=view.map(({r,i})=>{
       const real=repRowReal(r);
       const dead=(+r.units||0)===0&&(+r.sales||0)===0;
@@ -10734,9 +10806,10 @@ const roasOf=r=>(+r.ads||0)?((repAdOwn(r)||0)/(+r.ads)):0;   /* v6.6 — own ad 
       /* burning rows are never faded — they are the ones he most needs to see */
       const _A=(r.asin||'').toUpperCase(),_open=!!(r.asin&&window._repOpen&&window._repOpen.has(_A));
       return`<tr class="${dead&&!burn?'dead ':''}${noName?'needsfix ':''}${edge?'e-'+edge+' ':''}${_open?'rx-open':''}" onclick="${r.asin?`repRowToggle('${_esc(r.asin)}')`:`openRepRow(${i})`}">
-        <td><div class="rep-name">${monoTile(disp,24)}
+        <td><div class="rep-name">${monoTile(disp,24,_tileL(r,disp))}
           <div class="rn-txt">
-            <div class="rn-top"><b title="${_esc(disp)}">${_esc(disp)}</b>${(v=>v?`<i class="rn-var" title="Two products share this name — this one is the ${_esc(v)}">· ${_esc(v)}</i>`:'')(repVariantOf(r,1))}${repSeasonTag(r,m)}${repStockTag(r,m)}${repBarTag(r,m)}${whyH}${noName?`<button class="fixtag" title="Match this ASIN to a product you already have — Prep Portal, Ads campaigns or a previous month" onclick="event.stopPropagation();openFixNames('${_esc(r.asin||'')}')">match</button>`:''}</div>
+            <div class="rn-top"><b title="${_esc(disp)}">${_esc(disp)}</b>${(v=>v?`<i class="rn-var${v.like?' like':''}" title="${v.like?'Another product has almost the same name — this is the part that differs':'Two products share this name — this one is the '+_esc(v.t)}">· ${_esc(v.t)}</i>`:'')(repVarTag(r))}${noName?`<button class="fixtag" title="Match this ASIN to a product you already have — Prep Portal, Ads campaigns or a previous month" onclick="event.stopPropagation();openFixNames('${_esc(r.asin||'')}')">match</button>`:''}</div>
+            ${(x=>x?`<div class="rn-meta">${x}</div>`:'')(repSeasonTag(r,m)+repStockTag(r,m)+repBarTag(r,m)+whyH)}
             <div class="rn-sub"><span class="rn-asin" onclick="event.stopPropagation();copyText('${_esc(r.asin||'')}',this)" title="Copy ASIN">${_esc(r.asin||'—')}</span>${short&&short!==disp?`<span class="rn-short" title="Your PLUB short name">${_esc(short)}</span>`:''}</div>
           </div>
           <span class="rn-links">
@@ -10750,7 +10823,7 @@ const roasOf=r=>(+r.ads||0)?((repAdOwn(r)||0)/(+r.ads)):0;   /* v6.6 — own ad 
       </tr>${_open?repRowDetailRow(r,m,prev,COLS):''}`;
     }).join('');
   }
-  setTimeout(repFitTable,0);
+  setTimeout(()=>{repFitTable();repFitVarTags();},0);
   /* v3.1 — when a pace row follows, the totals' Proj. month cell drops its ▼ delta:
      the identical number and the identical delta were printing twice within 20px,
      which is the repetition Jack was looking at. The value stays (it is that
@@ -10951,6 +11024,41 @@ function deleteRepMonth(){
       repSaveNow();renderReport();closeRepMonth();toast('Month deleted','ok');
       setTimeout(()=>{window._repIntentionalEmpty=false;},4000);
     }});
+}
+
+/* ════ v7.9 — BY BRAND ════
+   Jack: "somewhere a mini split of SYNDR and Lavarion". The brand comes from the sales
+   file's Brand column, kept on the row from v7.9. Months imported before that have no
+   brand on them, so: the same ASIN's brand from any other month, then the brand name in
+   the product name. Anything still unknown is shown as "brand not known yet" — never
+   guessed into one side. */
+function repBrandNorm(b){const s=String(b||'').trim().toLowerCase();return s==='syndr'?'SYNDR':s==='lavarion'?'Lavarion':null;}
+function repBrandMap(){
+  const map={};
+  (repData.months||[]).forEach(mm=>(mm.rows||[]).forEach(r=>{const b=repBrandNorm(r.brand);if(b&&r.asin)map[String(r.asin).toUpperCase()]=b;}));
+  return map;
+}
+function repBrandOf(r,map){
+  const b=repBrandNorm(r.brand)||(map||{})[String(r.asin||'').toUpperCase()];if(b)return b;
+  const n=String(r.name||'')+' '+(typeof repName==='function'?repName(r):'');
+  return /\bsyndr\b/i.test(n)?'SYNDR':/\blavarion\b/i.test(n)?'Lavarion':null;
+}
+function repBrandSplit(m){
+  const map=repBrandMap(),G={Lavarion:{k:'Lavarion',n:0,sales:0,real:0,ads:0},SYNDR:{k:'SYNDR',n:0,sales:0,real:0,ads:0},'?':{k:'?',n:0,sales:0,real:0,ads:0}};
+  (m.rows||[]).forEach(r=>{if(!r.asin)return;const g=G[repBrandOf(r,map)||'?'];g.n++;g.sales+=+r.sales||0;g.real+=repRowReal(r);g.ads+=+r.ads||0;});
+  return G;
+}
+function repBrandRender(m){
+  const el=document.getElementById('rep-brand');if(!el)return;
+  if(!m||window._repView==='year'){el.style.display='none';return;}
+  const G=repBrandSplit(m),tot=G.Lavarion.sales+G.SYNDR.sales+G['?'].sales;
+  if(!(tot>0)||(!G.Lavarion.n&&!G.SYNDR.n)){el.style.display='none';return;}
+  const P=repPartial(m),pc=g=>tot?g.sales/tot*100:0,COL={Lavarion:'var(--teal)',SYNDR:'var(--purple)','?':'var(--border3)'};
+  const key=g=>!g.n?`<span class="rbd-k"><i style="background:${COL[g.k]}"></i><b>${g.k}</b> <em>nothing sold this month</em></span>`:`<span class="rbd-k" title="${g.n} product${g.n===1?'':'s'} · ${gbp(g.ads)} ad spend · real profit is after ads"><i style="background:${COL[g.k]}"></i><b>${g.k==='?'?'Brand not known yet':g.k}</b> ${gbp(g.sales)} sales · ${fmt(pc(g),0)}% · <em class="${g.real>=0?'up':'dn'}">${gbp(g.real)} real profit</em> <em>· ${g.n} product${g.n===1?'':'s'}</em></span>`;
+  el.style.display='';
+  el.innerHTML=`<b>By brand</b>${key(G.Lavarion)}${key(G.SYNDR)}${G['?'].n?key(G['?']):''}
+    <span class="rbd-bar">${['Lavarion','SYNDR','?'].map(k=>`<i style="width:${pc(G[k]).toFixed(1)}%;background:${COL[k]}"></i>`).join('')}</span>
+    ${P?'<span class="rbd-note">month so far</span>':''}${G['?'].n?`<span class="rbd-note" title="These months were imported before the hub kept the Brand column. Import any month's sales file again and every month fills in.">import a month again to fill these in</span>`:''}`;
 }
 
 /* ────────── MONTHLY REPORT — paste import from Google Sheets ────────── */
@@ -11232,7 +11340,7 @@ function renderHome(){
       const reals=ms.map(m=>repTotals(m).real);
       const pos=reals[reals.length-1]>=0;
       const dp=reals[0]?((reals[reals.length-1]-reals[0])/Math.abs(reals[0])*100):0;
-      rsp.innerHTML=`<div class="l"><span>Real profit · ${ms.length} months</span><i style="color:${Math.abs(dp)<1?'var(--text4)':dp>0?'var(--green)':'var(--red)'}">${Math.abs(dp)<1?'flat':(dp>0?'+':'')+fmt(dp,0)+'%'}</i></div>`
+      rsp.innerHTML=`<div class="l"><span>Real profit · ${ms.length} months</span><i style="color:${Math.abs(dp)<1?'var(--text4)':dp>0?'var(--green)':'var(--red)'}">${'£'+intf(Math.round(reals[0]))+' → £'+intf(Math.round(reals[reals.length-1]))}</i></div>`
         +hmSpark(reals,pos?'var(--green)':'var(--red)');
     } else rsp.innerHTML=`<div class="none">${ms.length?'One month in — import a second to compare':'No months imported yet'}</div>`;
   }
@@ -12737,7 +12845,7 @@ function miParseSales(rows){
     const asin=_asinOf(r[c.asin]);if(!asin)continue;
     if(!label&&c.date>=0)label=String(r[c.date]||'').trim();
     out.push({asin,url:_urlOf(r[c.asin])||('https://www.amazon.co.uk/dp/'+asin),
-      name:String(c.title>=0?r[c.title]:'').replace(/^"|"$/g,'').trim(),
+      name:String(c.title>=0?r[c.title]:'').replace(/^"|"$/g,'').trim(),brand:brand||null,
       units:Math.round(_num(r[c.units])),sales:_num(r[c.sales]),profit:_num(r[c.profit]),
       stock:c.stock>=0?Math.round(_num(r[c.stock])):null,
       fees:c.fees>=0?_num(r[c.fees]):null,cog:c.cog>=0?_num(r[c.cog]):null,vat:c.vat>=0?_num(r[c.vat]):null,
@@ -13156,7 +13264,7 @@ function miMerge(){
   const adsSupplied=!!(_miAds&&(!_miAds.bare||_miAds.cols>2));
   const by={};
   const keep=a=>!_miExclude.has(String(a||'').toUpperCase())&&!asinDropped(a);
-  sales.filter(s=>keep(s.asin)).forEach(s=>{by[s.asin]={id:_uid(),asin:s.asin,url:s.url,name:s.name,units:s.units,sales:s.sales,
+  sales.filter(s=>keep(s.asin)).forEach(s=>{by[s.asin]={id:_uid(),asin:s.asin,url:s.url,name:s.name,brand:s.brand||null,units:s.units,sales:s.sales,
     profit:s.profit,stock:s.stock,ads:0,adUnits:0,adSales:null,
     fees:s.fees??null,cog:s.cog??null,vat:s.vat??null,promo:s.promo??null,profitStk:s.profit,orders:s.orders??null};});
   Object.values(ads).filter(a=>keep(a.asin)).forEach(a=>{
@@ -13826,6 +13934,71 @@ function repVariantOf(r,full){
   try{const ms=repSortedMonths(),m=ms.find(x=>(x.rows||[]).includes(r))||ms[ms.length-1];
     if(!m)return '';let c=_repVarC.get(m.rows);if(!c||c.n!==m.rows.length){c={n:m.rows.length,s:repVariants(m.rows),f:repVariants(m.rows,1)};_repVarC.set(m.rows,c);}
     return c[full?'f':'s'][String(r&&r.asin||'').toUpperCase()]||'';}catch(e){return '';}
+}
+/* ════ v8.0 — LOOK-ALIKE NAMES ════
+   Jack 6 Dec: two long names that only differ near the end are cut at the same point, so
+   the table shows two identical rows. The tag is the part of THIS name that the closest
+   look-alike does not have ("· 60" beside "· 30"). Identical names keep the v7.8 tag. */
+const _repLikeC=new WeakMap();
+const _REP_STOP=/^(to|and|with|for|of|the|a|in|x|pack|by|&|-|–|—)$/i;
+function repLikeTags(rows){
+  /* the head of a name — before "with …", a dash or a comma — is where products differ */
+  const head=n=>{const m=n.slice(15).search(/\s(with|[–—-])\s|,/i);return m<0?n:n.slice(0,15+m);};
+  const key=w=>w.toLowerCase().replace(/[^a-z0-9]/g,'');
+  const out={},L=(rows||[]).filter(r=>r&&r.asin&&r.name).map(r=>({A:String(r.asin).toUpperCase(),n:String(r.name).trim()}));
+  L.forEach(x=>{x.l=x.n.toLowerCase();});
+  /* pass 1 looks at the head of each name; pass 2 (whole name) only for rows still untagged */
+  [1,0].forEach(useHead=>{L.forEach(x=>{x.w=(useHead?head(x.n):x.n).split(/\s+/).filter(Boolean);x.k=x.w.map(key);});
+  L.forEach(x=>{if(out[x.A])return;
+    const peers=L.filter(y=>{if(y===x||y.l===x.l)return false;let k=0;const mx=Math.min(x.l.length,y.l.length);
+      while(k<mx&&x.l[k]===y.l[k])k++;return k>=18;});
+    if(!peers.length)return;
+    /* a word counts when some look-alike does not have it — "Tanning" beside "Tan" does not */
+    const pick=x.k.map((k,i)=>!!k&&!_REP_STOP.test(x.w[i])&&peers.some(p=>!p.k.includes(k)
+      &&!(!/\d/.test(k)&&k.length>=3&&p.k.some(q=>q&&!/\d/.test(q)&&q.length>=3&&(q.startsWith(k.slice(0,3)))))));
+    /* keep "Medium to Dark" whole */
+    for(let i=0;i<x.w.length;i++)if(pick[i]){
+      if(i>=2&&/^to$/i.test(x.w[i-1])){pick[i-1]=pick[i-2]=true;}
+      if(i+2<x.w.length&&/^to$/i.test(x.w[i+1])){pick[i+1]=pick[i+2]=true;}
+    }
+    let txt=x.w.filter((w,i)=>pick[i]).join(' ').replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9%]+$/g,'');
+    if(txt.length>30)txt=txt.slice(0,29).replace(/\s+\S*$/,'')+'…';
+    if(!useHead){const t=x.w.filter((w,i)=>pick[i]&&/\d/.test(w)).slice(0,2).join(' ').replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9%]+$/g,'');txt=t;}
+    if(txt)out[x.A]=txt;
+  });});
+  return out;
+}
+function repVarTag(r){
+  try{const v=repVariantOf(r,1);if(v)return {t:v,like:false};
+    const ms=repSortedMonths(),m=ms.find(x=>(x.rows||[]).includes(r))||ms[ms.length-1];if(!m)return null;
+    let c=_repLikeC.get(m.rows);if(!c||c.n!==m.rows.length){c={n:m.rows.length,t:repLikeTags(m.rows)};_repLikeC.set(m.rows,c);}
+    const t=c.t[String(r&&r.asin||'').toUpperCase()];return t?{t,like:true}:null;}catch(e){return null;}
+}
+/* the round badge: two rows never share the same two letters. The second letter comes from
+   the first word (or number) this name has that the others with the same initials do not. */
+function repTileLetters(rows){
+  const nm=r=>{const n=String(r&&r.name||'').trim();return (!n||n.toUpperCase()===String(r.asin||'').toUpperCase())?((typeof lavName==='function'&&lavName(r.asin))||''):n;};
+  const g={},map=new Map();
+  (rows||[]).forEach(r=>{const n=nm(r);if(!n)return;const k=monoLetters(n);(g[k]=g[k]||[]).push({r,n});});
+  const used=new Set(Object.keys(g).filter(k=>g[k].length===1));
+  const ws=n=>n.replace(/[—–-]/g,' ').split(/\s+/).map(w=>w.replace(/[^A-Za-z0-9]/g,'')).filter(Boolean);
+  Object.keys(g).forEach(k=>{const G=g[k];if(G.length<2)return;
+    G.forEach((x,ix)=>{
+      const mine=ws(x.n),others=new Set(G.filter(y=>y!==x).flatMap(y=>ws(y.n).map(w=>w.toLowerCase())));
+      const own=mine.slice(1).filter(w=>!others.has(w.toLowerCase())&&!_REP_STOP.test(w));
+      const cand=[...(ix===0?[k[1]||'']:[]),...own.map(w=>w[0]),...mine.slice(1).map(w=>w[0]),...'23456789'].filter(Boolean).map(c=>(k[0]+c).toUpperCase());
+      const pick=cand.find(c=>!used.has(c))||k;used.add(pick);map.set(x.r,pick);
+    });});
+  return (r)=>map.get(r)||undefined;
+}
+/* hide a look-alike tag when the whole name is on show anyway */
+function repFitVarTags(){
+  document.querySelectorAll('#rep-body .rn-var.like').forEach(t=>{const b=t.previousElementSibling;
+    if(b&&b.scrollWidth<=b.clientWidth+1){t.style.display='none';return;}
+    /* v8.0 — no room for the tag beside the name: it leads line 2 instead, in full */
+    if(t.scrollWidth>t.clientWidth+1){const top=t.parentElement;let meta=top.nextElementSibling;
+      if(!meta||!meta.classList.contains('rn-meta')){meta=document.createElement('div');meta.className='rn-meta';top.after(meta);}
+      t.classList.add('down');t.textContent=t.textContent.replace(/^·\s*/,'');meta.prepend(t);}});
 }
 const _vt=r=>{const v=repVariantOf(r);return v?` <i class="rn-var">· ${_esc(v)}</i>`:'';};
 const _pl=r=>(r&&r.asin)?`<span class="plink" title="${_esc(repName(r))} · ${_esc(r.asin)}" onclick="event.stopPropagation();closeRepAnalysis();closeRepLosers();openRepProduct('${_esc(r.asin)}')">${_esc(repShort(r))}${_vt(r)}</span>`:_esc(repShort(r));
@@ -14643,10 +14816,11 @@ function repSetView(v){
   document.getElementById('rv-month').classList.toggle('on',v!=='year');
   document.getElementById('rv-year').classList.toggle('on',v==='year');
   const yr=v==='year';
-  ['rep-kpis','rep-split','rep-insights','rep-movers','rep-tablewrap','rep-months','rep-toolrow','rep-summary','rep-projbar'].forEach(id=>{
+  ['rep-kpis','rep-split','rep-brand','rep-insights','rep-movers','rep-tablewrap','rep-months','rep-toolrow','rep-summary','rep-projbar'].forEach(id=>{
     const el=document.getElementById(id);if(!el)return;
     if(yr)el.style.display='none';
-    else if(id==='rep-months'||id==='rep-movers'||id==='rep-split')el.style.display='';   /* renderReport decides */
+    else if(id==='rep-months'||id==='rep-movers'||id==='rep-split')el.style.display='';
+    else if(id==='rep-brand'){try{repBrandRender(repMonth());}catch(e){}}   /* renderReport decides */
     else el.style.display='';
   });
   /* v7.8 — the month-only strips were leaking into the All-months view */
@@ -15903,13 +16077,14 @@ function repScoreTag(g){
   if(r<0&&p<0)return 'down on both counts';
   if(r>0&&p<=0)return 'netted more — the ads line did the work';
   if(r===0)return 'level with last month';
-  return 'mixed';
+  if(r<0&&p===0)return 'gross profit held, real profit down — ads cost more';   /* v7.9 — was "mixed", which says nothing */
+  return 'up on one, down on the other';
 }
 function repScoreRead(g,m,prev){
   if(!prev)return `<b>${_esc(m.label)}</b> is the first month in the report. The scorecard starts judging from the next one.`;
   const S=v=>gbp(Math.abs(v)),pl=(v,w)=>v>0?'up '+w:v<0?'down '+w:'level';
   const parts=[];
-  parts.push(`<b>${_esc(m.label.replace(/\s*20\d\d/,''))} in one line —</b> ${repScoreTag(g)}.`);
+  /* v8.0 — the verdict moved up into the 5 lines; this keeps the how-it-happened sentence */
   const gp=g.profit,ad=g.ads,un=g.units;
   let s=`Gross profit ${pl(gp.d,S(gp.d))}, ad spend ${pl(ad.d,S(ad.d))}`;
   if(ad.d>0&&un.d!=null)s+=un.d>0?` — the extra spend came with ${intf(un.d)} more unit${un.d===1?'':'s'}.`:un.d<0?` — and units still fell by ${intf(-un.d)}.`:' — for the same units.';
@@ -15923,6 +16098,39 @@ function repScoreRead(g,m,prev){
   if(g.proj)parts.push(`<span class="scr-pj">Projected from ${g.days} of ${g.of} days.</span>`);
   if(g.prevProj)parts.push(`<span class="scr-pj">${_esc(prev.label.replace(/\s*20\d\d/,''))} is a part month too (${g.prevDays} of ${g.prevOf} days), scaled to a full month so the two are like for like.</span>`);
   return parts.join(' ');
+}
+/* ════ v8.0 — THIS MONTH IN 5 LINES ════
+   Jack 6 Dec: the chat reads a month out in sentences; the app made him work it out from
+   cards. Five lines, always the same five: the verdict, what went up, what went down, the
+   one product to open first and the one campaign to open first. Every figure is one the
+   page already shows — nothing new is calculated, so it cannot disagree with the cards. */
+function repFiveLines(g,m,prev){
+  if(!prev)return '';
+  const cur=_esc(String(m.label||'').replace(/\s*20\d\d/,'')),was=_esc(String(prev.label||'').replace(/\s*20\d\d/,''));
+  const S=v=>gbp(Math.abs(v));
+  const M=[['real profit',g.real,1],['gross profit',g.profit,1],['sales',g.sales,1],['units',g.units,0],['ad spend',g.ads,1]];
+  if(g.W.known&&g.waste.d!=null)M.push(['wasted ad spend',g.waste,1]);
+  const bit=x=>`<span class="f5-b ${x[1].ok?'up':'dn'}">${x[0]} ${x[1].d>0?'+':'−'}${x[2]?S(x[1].d):intf(Math.abs(x[1].d))}${x[1].pct!=null?` (${fmt(Math.abs(x[1].pct),0)}%)`:''}</span>`;
+  const ups=M.filter(x=>x[1].d!=null&&x[1].dir>0),dns=M.filter(x=>x[1].d!=null&&x[1].dir<0);
+  const nm=r=>{const n=(typeof lavName==='function'&&lavName(r.asin))||repName(r)||r.asin||'';const v=repVarTag(r);return _esc(n.length>46?n.slice(0,45).trim()+'…':n)+(v&&v.like?` <i class="rn-var">· ${_esc(v.t)}</i>`:'');};
+  const mv=g.mv,L=[];
+  L.push(['Verdict',`<b>${repScoreTag(g).replace(/^./,c=>c.toUpperCase())}.</b> Real profit ${gbp(g.real.now)}${g.proj?' on pace':''} against ${was}'s ${gbp(g.real.was)}${g.judged?` — ${g.hits} of ${g.judged} goals hit`:''}.`]);
+  L.push(['Went up',ups.length?ups.map(bit).join('')+(mv.gain?`<span class="f5-t">Biggest gain: <a onclick="openRepProduct('${_esc(mv.gain.r.asin)}')">${nm(mv.gain.r)}</a> +${gbp(mv.gain.d)}</span>`:''):`Nothing rose against ${was}.`]);
+  L.push(['Went down',dns.length?dns.map(bit).join('')+(mv.nW?`<span class="f5-t">${mv.nW} product${mv.nW===1?'':'s'} netted less</span>`:''):`Nothing fell against ${was}.`]);
+  /* the product: the biggest drag on real profit, with the reason its own row gives */
+  let pl;
+  if(mv.drag){const r=mv.drag.r,pr=repPrevMap()[String(r.asin).toUpperCase()];let why='';
+    try{why=String(repWhyLine(repRowCmp(r,pr,m),was,r,m)||'').replace(/<[^>]+>/g,'').trim();}catch(e){}
+    pl=`<a onclick="openRepProduct('${_esc(r.asin)}')">${nm(r)}</a> — real profit down ${S(mv.drag.d)}${g.proj?' on pace':''}${why?`: ${_esc(why.charAt(0).toLowerCase()+why.slice(1))}`:''}.`;}
+  else pl=`No product netted less than in ${was}.`;
+  L.push(['Product to open first',pl]);
+  let cl;const W=g.W;
+  if(!W.known)cl=`Needs the campaign lines from the ads report for ${cur}.`;
+  else{const w=W.lines.find(l=>l.kind!=='earning');
+    cl=w?`<a onclick="openWasteLedger()">${_esc(w.camp)}</a> — ${gbp(w.sp)} spent${g.proj?' so far':''}, ${w.kind==='nothing'?'no sales':w.noProfit?'on a product that loses before ads':`${fmt(w.ro,2)}× where it needs ${fmt(w.be,2)}× to break even`}. <span class="f5-t">The staff decide what to do with it.</span>`
+      :`Every campaign line earned above its break-even.`;}
+  L.push(['Campaign to open first',cl]);
+  return `<div class="f5" id="rep-five"><div class="f5-h">${cur} in 5 lines</div>${L.map(x=>`<div class="f5-r"><span class="f5-k">${x[0]}</span><span class="f5-v">${x[1]}</span></div>`).join('')}</div>`;
 }
 function repScorecard(m,prev){
   const el=document.getElementById('rep-score');if(!el)return;
@@ -15945,7 +16153,7 @@ function repScorecard(m,prev){
       <div class="scr-top"><span class="scr-n">0${n}</span><span class="scr-name">${name}</span><span class="scr-pill">${ST[st]}</span></div>
       <div class="scr-big">${big}${sub?`<small>${sub}</small>`:''}</div>
       ${body}
-      ${why?`<div class="scr-why" title="${_esc(String(why).replace(/<[^>]+>/g,''))}">${why}</div>`:''}
+      ${why?`<div class="scr-why${/scr-wl/.test(why)?' list':''}" title="${_esc(String(why).replace(/<[^>]+>/g,''))}">${why}</div>`:''}
     </div>`;
   const mv=g.mv,chips=prev?`<div class="scr-chips">${mv.nB?`<span class="scr-chip up" onclick="event.stopPropagation();repFilter('better')">▲ ${mv.nB} better</span>`:''}${mv.nW?`<span class="scr-chip dn" onclick="event.stopPropagation();repFilter('worse')">▼ ${mv.nW} worse</span>`:''}${mv.nN?`<span class="scr-chip nw" onclick="event.stopPropagation();repFilter('new')">✦ ${mv.nN} new</span>`:''}</div>`:'';
   const shortN=r=>{const n=lavName(r.asin)||repName(r)||r.asin||'';return _esc(n.length>34?n.slice(0,33).trim()+'…':n);};
@@ -15954,7 +16162,12 @@ function repScorecard(m,prev){
   const why2=prev?(g.profit.dir>0&&g.real.dir<0?`Better than ${was} before ads — <b>the whole drop is on the ads line.</b>`
     :g.profit.dir<0?`Fewer pounds before ads were even counted — cost, price, fees or volume.`
     :g.profit.dir>0?`More gross profit than ${was}${g.units.d>0?` on ${intf(g.units.d)} more units`:g.units.d<0?` on ${intf(-g.units.d)} fewer units — each sale earned more`:''}.`:`Level with ${was} before ads.`):'';
-  const c2=card(2,'Gross profit high',g.s2,gbp(g.profit.now),g.proj?'before ads · projected':'before ads',bars(g.profit,gbp)+dl(g.profit,gbp),why2,"openRepAnalysis()",'Gross profit — click for the analysis');
+  /* v8.0 — the card was two figures and a lot of air: what a sale earns, and the margin */
+  const gx=(()=>{const t=repTotals(m),p0=prev?repTotals(prev):null;
+    const pu=t.units?t.profit/t.units:null,pu0=p0&&p0.units?p0.profit/p0.units:null,mg=t.sales?t.profit/t.sales*100:null,mg0=p0&&p0.sales?p0.profit/p0.sales*100:null;
+    const ar=(a,b,f)=>(a==null||b==null||Math.abs(a-b)<f)?'':`<b class="${a>b?'up':'dn'}">${a>b?'▲':'▼'}</b>`;
+    return `<div class="scr-x2"><span title="Gross profit ÷ units sold${pu0!=null?' — '+was+' '+gbp(pu0):''}">a unit <b class="m">${pu==null?'—':gbp(pu)}</b>${ar(pu==null?null:+pu.toFixed(2),pu0==null?null:+pu0.toFixed(2),0.005)}${pu0!=null?`<i>${was} ${gbp(pu0)}</i>`:''}</span><span title="Gross profit ÷ sales${mg0!=null?' — '+was+' '+fmt(mg0,1)+'%':''}">margin <b class="m">${mg==null?'—':fmt(mg,1)+'%'}</b>${ar(mg==null?null:+mg.toFixed(1),mg0==null?null:+mg0.toFixed(1),0.05)}${mg0!=null?`<i>${was} ${fmt(mg0,1)}%</i>`:''}</span></div>`;})();
+  const c2=card(2,'Gross profit high',g.s2,gbp(g.profit.now),g.proj?'before ads · projected':'before ads',bars(g.profit,gbp)+dl(g.profit,gbp)+gx,why2,"openRepAnalysis()",'Gross profit — click for the analysis');
   let body3,why3,big3,sub3;
   if(g.s3==='unknown'){big3='—';sub3='';body3=`<div class="scr-note">No ads report in ${cur}, so ROAS and the split are unknown — not zero.</div>`;why3='';}
   else{big3=fmt(g.roas,2)+'×';sub3='target '+fmt(g.tgt,1)+'×';
@@ -15974,7 +16187,7 @@ function repScorecard(m,prev){
       +(g.proj?`<span class="scr-pace">on pace for <b>${gbp(g.waste.now)}</b> by month end</span>`:'')
       +(g.waste.d!=null?dl(g.waste,gbp):'');
     const worst=W.lines.filter(l=>l.kind!=='earning').slice(0,3);
-    why4=worst.length?'Worst: '+worst.map(l=>`<b>${_esc(l.camp.length>26?l.camp.slice(0,25)+'…':l.camp)}</b> ${gbp(l.sp)}${l.kind==='nothing'?' · no sales':l.noProfit?' · loses before ads':` at ${fmt(l.ro,2)}× (needs ${fmt(l.be,2)}×)`}`).join(' · '):'Every campaign line earned above its break-even.';}
+    why4=worst.length?`<span class="scr-wl">`+worst.map((l,i)=>`<span title="${_esc(l.camp)}">${i?'':'Worst: '}<b>${_esc(l.camp)}</b> ${gbp(l.sp)}${l.kind==='nothing'?' · no sales':l.noProfit?' · loses before ads':` at ${fmt(l.ro,2)}× (needs ${fmt(l.be,2)}×)`}</span>`).join('')+`</span>`:'Every campaign line earned above its break-even.';}
   const c4=card(4,'Waste down',g.s4,big4,sub4,body4,why4,"openWasteLedger()",'Ad spend that bought nothing or sold below break-even — click for every line');
   const verdCls=g.hits>=3?'good':g.hits>=2?'mid':'bad';
   el.style.display='';
@@ -15984,6 +16197,7 @@ function repScorecard(m,prev){
       <div class="scr-dots">${[g.s1,g.s2,g.s3,g.s4].map(s=>`<i style="background:${dot(s)}"></i>`).join('')}</div>
       <span class="scr-verd ${verdCls}">${g.judged?`${g.hits} of ${g.judged} hit · `:''}${repScoreTag(g)}</span>
     </div>
+    ${repFiveLines(g,m,prev)}
     <div class="scr-goals">${c1}${c2}${c3}${c4}</div>
     <div class="scr-read"><p>${repScoreRead(g,m,prev)}</p>${prev&&g.real.now!=null?(g.proj?`<div class="scr-tgt"><span>to beat ${was}: net <b>&gt; ${gbp(g.real.was)}</b></span>${W.known&&g.waste.was!=null?`<span>waste <b>&lt; ${gbp(g.waste.was)}</b></span>`:''}</div>`
       :`<div class="scr-tgt"><span>next month: net <b>&gt; ${gbp(g.real.now)}</b></span>${W.known?`<span>waste <b>&lt; ${gbp(W.total)}</b></span>`:''}</div>`):''}</div>
@@ -16069,6 +16283,18 @@ function repRowDetailRow(r,m,prev,cols){
   let html='';try{html=repRowDetail(r,m);}catch(e){console.warn('row detail',e);html='<div class="rx-note">Could not build the detail for this row.</div>';}
   return `<tr class="rx-row" data-asin="${_esc(A)}" onclick="event.stopPropagation()"><td colspan="${cols}">${html}</td></tr>`;
 }
+/* v7.9 — this product's real profit, month by month, with the £100 bar drawn on it */
+function repRowMonths(V,li){
+  if(!V||V.length<2)return '';
+  const S=V.slice(Math.max(0,li-11),li+1),bar=repGoodBar();
+  const mx=Math.max(bar,...S.map(v=>Math.abs(v.real)),1);
+  const sh=l=>_esc(String(l||'').replace(/\s*20\d\d/,''));
+  const cols=S.map((v,i)=>{const P=repPartial(v.m),h=Math.max(3,Math.abs(v.real)/mx*100);
+    const c=v.real<0?'r':v.real<bar&&!P?'a':v.real<bar?'p':'g';
+    return `<div class="rxm-c${i===S.length-1?' on':''}" title="${sh(v.lab)}: ${gbp(v.real)} real profit${P?` so far (${P.days} of ${P.of} days)`:''} · ${intf(v.units)} units"><span class="rxm-v ${Math.round(v.real)<0?'dn':''}">${Math.round(v.real)<0?'−':''}£${intf(Math.round(Math.abs(v.real)))}</span><span class="rxm-b"><i class="${c}" style="height:${h.toFixed(0)}%"></i></span><span class="rxm-l">${sh(v.lab).slice(0,3)}${P?' <em>so far</em>':''}</span></div>`;}).join('');
+  return `<div class="pcard rxm"><div class="pc-h">Real profit by month <span>the dashed line is your £${intf(bar)} a month bar</span></div>
+    <div class="rxm-g" style="--bar:${(bar/mx*100).toFixed(1)}%">${cols}</div></div>`;
+}
 function repRowDetail(r,m){
   const A=String(r.asin||'').toUpperCase();
   const V=rphSeries(A);if(!V.length)return '';
@@ -16083,13 +16309,26 @@ function repRowDetail(r,m){
   const sh=l=>_esc(String(l||'').replace(/\s*20\d\d/,''));
   const st=last.r.stock,_uMo=last.units*((repPartial(last.m)||{}).factor||1),cov=(st!=null&&_uMo>0)?st/_uMo:null;   /* v7.4 — Gluten Free Snacks read 21.9 months on 7 days' sales; it is 5.1 */
   const idx=(m.rows||[]).indexOf(r);
+  /* v7.9 — the SAME facts as the row's Good / Watch / Act button, so the badge here and the
+     button there can never disagree without saying why; and its first "what I'd do" line. */
+  let F=null;try{F=repAnaFacts(r,m,repCmpMonth());}catch(e){}
+  let why='',todo='';
+  if(F){
+    const fl=F.flags.find(x=>x.lvl==='r')||F.flags.find(x=>x.lvl==='a');
+    if(fl&&(tone==='g'||tone==='b')){
+      let t=fl.t.charAt(0).toLowerCase()+fl.t.slice(1);
+      if(fl.k==='bar'){const u=repUnderRun(r,m);t=`only ${gbp(F.real*F.f)} a month${F.P?' on pace':''}: under £${intf(repGoodBar())} for ${u.run} months`;}
+      why=`<span class="rx-why ${fl.lvl}" title="Why the ${REP_ANA_L[F.tone]} button on this row is ${fl.lvl==='r'?'red':'amber'}"><b>${REP_ANA_L[F.tone]}</b> but ${_esc(t)}</span>`;
+    }
+    try{const d=repAnaDo(F).slice(0,2);if(d.length)todo=`<div class="rx-do"><b>What to do</b><span>${d.map(x=>x.h).join(' ')}</span></div>`;}catch(e){}
+  }
   const head=`<div class="rx-h">
     <span class="rx-st ${tone}">${_esc(vd.h)}</span>
-    <span class="rx-k"><b class="${last.real>=0?'up':'dn'}">${gbp(last.real)}</b> real profit <i>· ${pv?`${gbp(pv.real)} in ${sh(pv.lab)} · `:''}${_ord(share.rank)} of ${share.of} · ${fmt(share.real,1)}% of the account${cov!=null?(cov<0.05?' · no stock':` · ${fmt(cov,1)} months of stock`):''}</i></span>
+    <span class="rx-k"><b class="${last.real>=0?'up':'dn'}">${gbp(last.real)}</b> real profit <i>· ${pv?`${gbp(pv.real)} in ${sh(pv.lab)} · `:''}${_ord(share.rank)} of ${share.of} · ${fmt(share.real,1)}% of the account${cov!=null?(cov<0.05?' · <u class="cv r">no stock</u>':` · <u class="cv ${cov<3?'g':cov<=6?'a':'r'}" title="Stock ÷ this month's units. Green under 3 months, amber 3 to 6, red over 6.">${fmt(cov,1)} months of stock</u>`):''}</i></span>
     <span class="rx-act"><button class="btn-sm pri" onclick="openRepProduct('${_esc(A)}')">Full breakdown</button><button class="btn-sm" onclick="_rphAsin='${_esc(A)}';rphCompare()">Compare</button>${idx>=0?`<button class="btn-sm" onclick="openRepRow(${idx})">Edit</button>`:''}<button class="btn-sm" onclick="repRowToggle('${_esc(A)}')" title="Close">✕</button></span></div>`;
   const body=pv?`<div class="rx-b"><div>${rphChangeTable(C,last,pv)}</div><div>${rphBridge(C,last,pv)}</div></div>`
     :`<div class="rx-b one"><div class="pnl b"><div class="pnl-h">First month for this product</div><p>Nothing to compare yet — from its second month this row shows what changed and why.</p></div></div>`;
-  return `<div class="rx">${head}<div class="rx-v">${_esc(vd.b)}</div>${body}</div>`;
+  return `<div class="rx">${head}<div class="rx-v">${why}${_esc(why?String(vd.b).replace(' Nothing alarming, nothing outstanding.',''):vd.b)}</div>${todo}${body}${repRowMonths(V,li)}</div>`;
 }
 
 function repPrevMap(){
@@ -16116,7 +16355,8 @@ function repRowCmp(r,pr,m){
       /* v6.2 — per-unit cost and fees, kept since v5.6; null on months imported before that */
       cogU:(u>0&&x.cog!=null)?n(x.cog)/u:null,feesU:(u>0&&x.fees!=null)?n(x.fees)/u:null};};
   const cur=mk(r,f),raw=f===1?cur:mk(r,1),was=pr?mk(pr,repCmpF()):null; /* v7.8 — a part comparison month is scaled too */
-  const FLOOR={units:1,organic:1,adUnits:1,sales:.5,ads:.5,profit:.5,real:.5,tacos:.2,roas:.05,margin:.2,price:.05,rank:1,cogU:.02,feesU:.02};
+  const FLOOR={units:.5,organic:.5,adUnits:.5,   /* v7.9 — a count that went 0 → 1 read "level" */
+    sales:.5,ads:.5,profit:.5,real:.5,tacos:.2,roas:.05,margin:.2,price:.05,rank:1,cogU:.02,feesU:.02};
   const out={proj:!!P,factor:f,isNew:!pr,days:P?P.days:null,of:P?P.of:null};
   Object.keys(REP_CMP_GOOD).forEach(k=>{
     const now=cur[k],w=was?was[k]:null,o={now,raw:raw[k],was:w,good:REP_CMP_GOOD[k],d:null,pct:null,dir:0,level:false,ok:null};
@@ -16446,7 +16686,7 @@ function rphBridge(C,last,prev){
     const _big=_dv.filter(x=>Math.abs(x.e)>=0.02).sort((x,y)=>Math.abs(y.e)-Math.abs(x.e)).slice(0,2);
     const _why=_big.length?_big.map(x=>`${x.l} ${gbp(x.a)} → ${gbp(x.b)}`).join(', ')
       :_dv.length===3?'price, cost and fees per unit held, so VAT, promotions or refunds moved it':'price, fees or cost moved';
-    parts.push({l:'Gross profit per unit',s:`${gbp(p1)} a unit vs ${gbp(p0)} — ${_why}`,v:u1*(p1-p0)});}
+    parts.push({l:'Gross profit per unit',s:`${gbp(p1)} a unit vs ${gbp(p0)}<em>${_why}</em>`,v:u1*(p1-p0)});}
   else parts.push({l:'Gross profit',s:`${gbp(pb1)} vs ${gbp(pb0)}`,v:pb1-pb0});
   parts.push({l:'Ad spend',s:`${gbp(C.ads.now)} vs ${gbp(C.ads.was)}`,v:-C.ads.d});
   const tot=C.real.d,mx=Math.max(...parts.map(p=>Math.abs(p.v)),Math.abs(tot),0.01);
@@ -16943,7 +17183,7 @@ function hmHeadline(){
       ${N.map(a=>`<div class="hm-bn" onclick="${a[4]}" title="Open the ${a[0].toLowerCase()} breakdown">
         <div class="hm-bnl">${a[0]}</div><div class="hm-bnv" style="color:${a[2]}">${a[1]}</div>${a[3]||''}</div>`).join('')}
       <div class="hm-bspk">
-        <div class="l"><span>Real profit · ${ms.length} month${ms.length===1?'':'s'}</span><i>${intf(t.units)} units</i></div>
+        <div class="l" style="white-space:nowrap" title="Real profit, first month to latest"><span>Real profit · ${ms.length} mo</span>${reals.length<2?'':`<i style="color:${reals[reals.length-1]>=reals[0]?'var(--green)':'var(--red)'}">£${intf(Math.round(reals[0]))} → £${intf(Math.round(reals[reals.length-1]))}</i>`}</div>
         ${ms.length>=2?hmSpark(reals,t.real>=0?'var(--green)':'var(--red)',260,34)
           :`<div style="font-size:11px;color:var(--text3);font-weight:600;padding:6px 0">Import a second month to see the shape</div>`}
       </div>

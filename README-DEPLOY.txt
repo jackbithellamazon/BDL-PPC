@@ -1,4 +1,4 @@
-BDL Hub v7.8 — how to update the live app (06 Dec 2026)
+BDL Hub v8.0 — how to update the live app (06 Dec 2026)
 1. Open github.com/jackbithellamazon/BDL-PPC → Add file → Upload files.
 2. Drag in EVERYTHING in this folder: index.html, the css folder and the js folder.
 3. Commit. GitHub Pages serves it within a minute. Same address, same sign-in, same data.

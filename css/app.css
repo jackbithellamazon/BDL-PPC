@@ -4128,3 +4128,109 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[t
 .ana-b i{font-size:11px!important}
 .rep-name .mono-ic,.prod-name .mono-ic{font-size:10.5px!important}
 .ph-tag.lk{min-height:28px;display:inline-flex;align-items:center}
+
+/* ════ v7.9 — the opened product row ════ */
+/* the AMZ / SAS / → links sat on top of the "4 months under £100" tag on an open row */
+table.rt tbody tr.rx-open:not(:hover):not(:focus-within) .rn-links{opacity:0;pointer-events:none}
+/* wide screens: the detail stops stretching (a MacBook is unchanged) */
+.rx>*{max-width:1420px}
+.rx-why{display:inline-block;vertical-align:middle;margin-right:8px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:6px;border:1px solid;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.rx-why b{font-weight:800;text-transform:uppercase;letter-spacing:.6px;font-size:11px;margin-right:3px}
+.rx-why.r{color:var(--red);border-color:var(--red);background:var(--red-bg,rgba(255,107,107,.08))}
+.rx-why.a{color:var(--amber);border-color:var(--amber);background:var(--amber-bg,rgba(255,184,77,.08))}
+.rx-k u.cv{text-decoration:none;font-weight:700}
+.rx-k u.cv.g{color:var(--green)}.rx-k u.cv.a{color:var(--amber)}.rx-k u.cv.r{color:var(--red)}
+.rx-do{display:flex;gap:10px;align-items:baseline;font-size:12.5px;line-height:18px;color:var(--text);margin:-2px 0 10px;padding:7px 12px;background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--blue);border-radius:7px}
+.rx-do>b{flex-shrink:0;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--blue)}
+.rx-do span b{font-weight:700}
+/* faint zebra so the eye can follow a row across */
+#rep-tablewrap table.rt tr.rx-row table.chg-t tbody tr:nth-child(even) td{background:rgba(128,150,190,.055)!important}
+/* "Gross profit per unit": the figure on one line, the reason on the next */
+.brg-row{grid-template-columns:minmax(190px,1.5fr) minmax(90px,1fr) 88px}
+.brg-l span em{display:block;font-style:normal}
+/* real profit by month */
+.rxm{margin-top:14px}
+.rxm-g{position:relative;display:flex;gap:6px;align-items:flex-end;padding:10px 14px 10px}
+.rxm-g:before{content:"";position:absolute;left:14px;right:14px;bottom:calc(10px + 17px + (64px * var(--bar) / 100%));border-top:1px dashed var(--text4);opacity:.7;pointer-events:none}
+.rxm-c{flex:1 1 0;min-width:0;max-width:110px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.rxm-v{font-size:11px;font-weight:700;color:var(--text2);font-variant-numeric:tabular-nums;line-height:14px;white-space:nowrap}
+.rxm-v.dn{color:var(--red)}
+.rxm-b{width:100%;height:64px;display:flex;align-items:flex-end;justify-content:center}
+.rxm-b i{display:block;width:72%;max-width:54px;border-radius:3px 3px 0 0;min-height:3px}
+.rxm-b i.g{background:var(--green)}.rxm-b i.a{background:var(--amber)}.rxm-b i.r{background:var(--red)}
+.rxm-b i.p{background:repeating-linear-gradient(135deg,var(--blue) 0 4px,transparent 4px 7px);border:1px solid var(--blue)}
+.rxm-l{font-size:11px;color:var(--text3);line-height:15px;white-space:nowrap}
+.rxm-l em{font-style:normal;color:var(--amber)}
+.rxm-c.on .rxm-l{color:var(--text);font-weight:700}
+/* by brand: Lavarion vs SYNDR */
+#rep-brand{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:8px 13px;font-size:12px;color:var(--text2)}
+#rep-brand>b{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--text4)}
+.rbd-k{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.rbd-k i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.rbd-k b{color:var(--text);font-weight:700}
+.rbd-k em{font-style:normal;color:var(--text3)}
+.rbd-k em.up{color:var(--green)}.rbd-k em.dn{color:var(--red)}
+.rbd-bar{display:flex;flex:1 1 160px;min-width:120px;max-width:420px;height:8px;border-radius:5px;overflow:hidden;background:var(--bg4)}
+.rbd-bar i{display:block;height:100%}
+.rbd-note{font-size:11px;color:var(--text4)}
+
+/* ════ v8.0 ════ */
+/* KPI cards: last month's figure, so the card answers "against what?" without a click */
+.rk-was{font-size:11px;line-height:15px;color:var(--text3);font-weight:500;margin-top:4px;text-align:left;font-variant-numeric:tabular-nums}
+.rk-was b{color:var(--text2);font-weight:700}
+/* name cell: line 1 is the name, line 2 is the tags and the reason it moved */
+.rn-meta{display:flex;align-items:center;gap:6px;min-width:0;margin-top:3px}
+.rn-meta .rn-why{padding-left:0}
+table.rt tbody .rn-top b{max-width:none;flex:0 1 auto;min-width:0}
+.rn-var.like{max-width:190px;overflow:hidden;text-overflow:ellipsis}
+/* one pill for "under £100", coloured by how many months */
+.rn-bar.b3{font-weight:700}
+/* the reason takes the rest of line 2 when it fits, and its own line when it does not */
+.rn-meta{flex-wrap:wrap;row-gap:2px}
+.rn-meta .rn-why{flex:1 1 auto;max-width:100%}
+.rn-var.like{max-width:210px}
+table.rt tbody .rn-top b{flex:0 1 auto;min-width:46%}
+.rn-top .rn-var.like{flex:0 1 auto;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis}
+/* goal 2: a unit and the margin */
+.scr-x2{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--text3)}
+.scr-x2 span{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap}
+.scr-x2 b{font-weight:600;font-variant-numeric:tabular-nums}.scr-x2 b.m{color:var(--text)}.scr-x2 b.up{color:var(--green)}.scr-x2 b.dn{color:var(--red)}
+.scr-x2 i{font-style:normal;color:var(--text4);font-size:11px}
+/* goal 4: the worst campaigns, one a line, whole name */
+.scr-why.list{display:block;-webkit-line-clamp:unset;white-space:normal}
+.scr-wl{display:flex;flex-direction:column;gap:2px}
+.scr-wl>span{white-space:normal;overflow-wrap:anywhere;padding-left:8px;text-indent:-8px}
+/* this month in 5 lines */
+.f5{padding:10px 16px 11px;border-bottom:1px solid var(--border);background:var(--bg2)}
+.f5-h{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--text3);margin-bottom:6px}
+.f5-r{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;font-size:12.5px;line-height:19px;padding:2px 0}
+.f5-k{color:var(--text3);font-weight:600}
+.f5-v{color:var(--text2);min-width:0}.f5-v b{color:var(--text);font-weight:600}
+.f5-v a{color:var(--blue);font-weight:600;cursor:pointer}.f5-v a:hover{text-decoration:underline}
+.f5-b{display:inline-block;margin-right:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.f5-b.up{color:var(--green)}.f5-b.dn{color:var(--red)}
+.f5-t{color:var(--text3);white-space:nowrap}.f5-t a{font-weight:600}
+@media (max-width:900px){.f5-r{grid-template-columns:1fr;gap:0}}
+/* since the last import, in sentences */
+.ic-say{margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:5px}
+.ic-s{display:grid;grid-template-columns:210px minmax(0,1fr);gap:10px;font-size:12px;line-height:18px;color:var(--text2);padding-left:9px;border-left:3px solid var(--border2)}
+.ic-s.up{border-left-color:var(--green)}.ic-s.dn{border-left-color:var(--red)}
+.ic-s b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.ic-sn{color:var(--blue);font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic-warn{font-size:11.5px;color:var(--amber);font-weight:600}
+@media (max-width:900px){.ic-s{grid-template-columns:1fr;gap:0}}
+/* change log: what did that change do, after 7 and 14 days */
+.cv{margin-top:8px;padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r-sm);display:flex;flex-direction:column;gap:4px}
+.cv-h{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text3)}
+.cv-r{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px;font-size:12px;line-height:18px;color:var(--text2);padding-left:8px;border-left:3px solid var(--border2);font-variant-numeric:tabular-nums}
+.cv-r.good{border-left-color:var(--green)}.cv-r.bad{border-left-color:var(--red)}.cv-r.wait,.cv-r.thin{border-left-color:var(--amber)}
+.cv-k{font-weight:600;color:var(--text)}
+.cv-v b{color:var(--text);font-weight:600}.cv-r.good .cv-v b{color:var(--green)}.cv-r.bad .cv-v b{color:var(--red)}
+.cv-v i{font-style:normal;color:var(--text3);white-space:nowrap}
+@media (max-width:900px){.cv-r{grid-template-columns:1fr;gap:0}}
+.ic-sn i{font-style:normal;font-weight:500;color:var(--text2)}
+.ic-s{grid-template-columns:310px minmax(0,1fr)}
+/* the reason is never cut: it takes a second line of its own when it has to */
+.rn-meta .rn-why{white-space:normal;overflow:visible;text-overflow:clip;line-height:15px}
+/* a look-alike tag that had no room beside the name leads line 2 */
+.rn-meta .rn-var.like.down{flex:none;max-width:100%;margin-left:0;overflow:visible;white-space:normal;font-size:11.5px;line-height:15px;padding:1px 7px;border:1px solid rgba(92,160,255,.35);border-radius:999px;background:rgba(92,160,255,.08)}
