@@ -100,7 +100,7 @@ body.light{--text3:#3f4c5f}
 /* v2.7: the gradient started from --purple-bg, which is 12% ALPHA — table rows showed
    straight through the bar while scrolling, which read as both a scroll bug and yet
    more blurry text (two layers of text on top of each other). Solid base first. */
-#scratch-bar{position:sticky;top:48px;z-index:40;display:flex;align-items:center;gap:12px;
+#scratch-bar{position:sticky;top:var(--navH,48px);z-index:40;display:flex;align-items:center;gap:12px;
   padding:10px 16px;background:var(--bg4);
   background-image:linear-gradient(90deg,var(--purple-bg),transparent 60%);
   border-bottom:2px solid var(--purple);box-shadow:0 8px 26px rgba(0,0,0,.4);font-size:13px}
@@ -110,7 +110,7 @@ body.light{--text3:#3f4c5f}
 /* The bar wraps to two or three lines on a narrow window, so its height is not a
    constant — the same trap as the wrapping topbar. scratchBanner measures it and
    publishes --scratchH; everything that must clear it reads that. */
-body.scratching #rep-tablewrap table.rt thead th{top:calc(48px + var(--scratchH,50px))}
+body.scratching #rep-tablewrap table.rt thead th{top:calc(var(--navH,48px) + var(--scratchH,50px))}
 body.scratching .page{outline:1px dashed var(--purple);outline-offset:6px;border-radius:6px}
 .mi-prev{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;
   color:var(--text3);cursor:pointer;user-select:none}
@@ -1741,7 +1741,7 @@ table.rt tbody .rsplit span{white-space:nowrap}
   border-right:1px solid var(--border);font-size:11px;font-weight:800;letter-spacing:1px;
   text-transform:uppercase;color:var(--text3);white-space:nowrap}
 .ms-k em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--text4);margin-top:2px}
-.ms-l{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;flex:1;min-width:0;scroll-behavior:smooth;padding-bottom:1px}
+.ms-l{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;flex:1;min-width:0;padding-bottom:1px}
 .ms-l::-webkit-scrollbar{height:5px}
 .ms-l::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
 .mpill{flex:0 0 auto;min-width:92px}
@@ -1756,9 +1756,8 @@ table.rt tbody .rsplit span{white-space:nowrap}
       the Monthly Report — so the header floated 36px too low and sat over the first row. */
 #rep-tablewrap{overflow:visible}
 .rep-flow{overflow:visible;max-height:none}
-table.rt thead th{top:48px}
+table.rt thead th{top:var(--navH,48px)}
 table.rt tfoot td{box-shadow:0 -10px 22px -12px rgba(0,0,0,.95)}
-@media(max-width:920px){table.rt thead th{top:0}}
 /* small multiples — every metric at a glance */
 .mini-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border-top:1px solid var(--border)}
 @media(max-width:900px){.mini-grid{grid-template-columns:repeat(2,1fr)}}
@@ -4162,17 +4161,40 @@ table.rt tbody tr.rx-open:not(:hover):not(:focus-within) .rn-links{opacity:0;poi
 .rxm-l{font-size:11px;color:var(--text3);line-height:15px;white-space:nowrap}
 .rxm-l em{font-style:normal;color:var(--amber)}
 .rxm-c.on .rxm-l{color:var(--text);font-weight:700}
-/* by brand: Lavarion vs SYNDR */
-#rep-brand{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:8px 13px;font-size:12px;color:var(--text2)}
-#rep-brand>b{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--text4)}
-.rbd-k{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.rbd-k i{width:9px;height:9px;border-radius:3px;display:inline-block}
-.rbd-k b{color:var(--text);font-weight:700}
-.rbd-k em{font-style:normal;color:var(--text3)}
-.rbd-k em.up{color:var(--green)}.rbd-k em.dn{color:var(--red)}
-.rbd-bar{display:flex;flex:1 1 160px;min-width:120px;max-width:420px;height:8px;border-radius:5px;overflow:hidden;background:var(--bg4)}
-.rbd-bar i{display:block;height:100%}
+/* by brand: Lavarion vs SYNDR — v8.1 two cards, click = table shows that brand only */
+#rep-brand{display:block;padding:10px 13px 12px;font-size:12px;color:var(--text2)}
+.rbd-h{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:8px;min-height:28px}
+.rbd-h>b{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--text4)}
+.rbd-hint{color:var(--text3);font-size:12px;margin-right:auto}
 .rbd-note{font-size:11px;color:var(--text4)}
+.rbd-u,.rbd-all{min-height:28px;padding:0 10px;border-radius:7px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;background:transparent}
+.rbd-u{border:1px solid var(--amber);color:var(--amber)}.rbd-u.on,.rbd-u:hover{background:var(--amber);color:#111}
+.rbd-all{border:1px solid var(--border3);color:var(--text)}.rbd-all:hover{background:var(--bg4)}
+.rbd-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rbd-c{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--bg3,var(--bg4));border:1px solid var(--border);border-left:3px solid var(--bc);border-radius:9px;padding:9px 12px 10px;cursor:pointer;transition:border-color .12s,background .12s}
+.rbd-c:hover{border-color:var(--bc)}
+.rbd-c:focus-visible,.rbd-u:focus-visible,.rbd-all:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.rbd-c.on{border-color:var(--bc);box-shadow:inset 0 0 0 1px var(--bc)}
+.rbd-c.off{cursor:default;opacity:.75}
+.rbd-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rbd-t i{width:10px;height:10px;border-radius:3px;background:var(--bc);display:inline-block}
+.rbd-t b{font-size:14px;font-weight:800;color:var(--text)}
+.rbd-sh{font-size:12px;color:var(--text3)}
+.rbd-tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rbd-tag.up{color:var(--green);border:1px solid var(--green)}.rbd-tag.dn{color:var(--red);border:1px solid var(--red)}
+.rbd-tag.new{color:var(--purple);border:1px solid var(--purple)}
+.rbd-tag.on{margin-left:auto;background:var(--bc);color:#111}
+.rbd-f{display:grid;grid-template-columns:1.3fr 1.6fr repeat(4,1fr);gap:6px 14px;margin-top:8px;align-items:start}
+.rbd-f>div{min-width:0;display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.rbd-f span:first-child{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text4)}
+.rbd-f b{font-size:15px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rbd-f div:nth-child(-n+2) b{font-size:18px}
+.rbd-f b.up{color:var(--green)}.rbd-f b.dn{color:var(--red)}
+.rbd-m{height:5px;border-radius:4px;background:var(--bg4);margin-top:9px;overflow:hidden}
+.rbd-m i{display:block;height:100%;background:var(--bc);border-radius:4px}
+.rbd-none{color:var(--text3);margin-top:8px}
+@media(max-width:1100px){.rbd-f{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:760px){.rbd-g{grid-template-columns:1fr}}
 
 /* ════ v8.0 ════ */
 /* KPI cards: last month's figure, so the card answers "against what?" without a click */
@@ -4234,3 +4256,85 @@ table.rt tbody .rn-top b{flex:0 1 auto;min-width:46%}
 .rn-meta .rn-why{white-space:normal;overflow:visible;text-overflow:clip;line-height:15px}
 /* a look-alike tag that had no room beside the name leads line 2 */
 .rn-meta .rn-var.like.down{flex:none;max-width:100%;margin-left:0;overflow:visible;white-space:normal;font-size:11.5px;line-height:15px;padding:1px 7px;border:1px solid rgba(92,160,255,.35);border-radius:999px;background:rgba(92,160,255,.08)}
+
+/* v8.1 — second yardstick, key line, neutral five-line bit, seasonal chip */
+.scr-y2{font-size:12px;color:var(--text3);white-space:nowrap;margin-right:10px}
+.scr-y2 b{font-weight:600;font-variant-numeric:tabular-nums}.scr-y2 b.up{color:var(--green)}.scr-y2 b.mid{color:var(--amber)}.scr-y2 b.dn{color:var(--red)}
+.f5-b.nt{color:var(--text2)}
+.f5-t.f5-wrap{white-space:normal;display:block}
+.scr-tgt span.seas b{color:var(--amber)}
+.rep-key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:11px;line-height:16px;color:var(--text3);padding:6px 2px 8px}
+.rep-key b{color:var(--text2);font-weight:600}.rep-key i{font-style:normal;color:var(--text2);font-weight:600}
+.rep-key i.k-n{display:inline-block;min-width:16px;text-align:center;border:1px solid var(--border);border-radius:8px;padding:0 4px;margin-right:2px}
+
+/* ════════ v8.2 — NEEDS YOU, THE PACE PICTURE, NARROW SCREENS, NO PURPLE ════════ */
+/* Jack: one blue, no purple. The token stays so nothing that uses it breaks. */
+body:not(.light){--purple:#86aee6;--purple-bg:rgba(134,174,230,.13)}
+body.light{--purple:#3a62a6;--purple-bg:rgba(58,98,166,.08)}
+.rbd-tag.new{color:var(--blue);border-color:var(--blue)}
+.nd{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:0 0 10px}
+.nd-c{background:var(--bg2);border:1px solid var(--border2);border-left:3px solid var(--nc);border-radius:12px;padding:11px 15px 12px;min-width:0}
+.nd-c.r{--nc:var(--red)}.nd-c.a{--nc:var(--amber)}
+.nd-h{display:flex;align-items:baseline;gap:9px;margin-bottom:6px}
+.nd-h span{font-size:12px;font-weight:700;color:var(--nc)}.nd-h b{font-size:14px;font-weight:600;color:var(--text)}
+.nd-l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;font-size:12.5px;line-height:19px}
+.nd-l a{color:var(--text2);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nd-l a:hover{color:var(--blue)}
+.nd-l b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.nd-m{grid-column:1/-1;color:var(--text3)}
+.pb{display:grid;gap:8px;margin:14px 0 12px}
+.pb-r{display:grid;grid-template-columns:96px minmax(80px,1fr) 118px minmax(0,300px);gap:14px;align-items:center;font-size:13px}
+.pb-l{color:var(--text2);font-weight:600}.pb-t{height:18px;border-radius:5px;background:var(--bg3);overflow:hidden}
+.pb-t i{display:block;height:100%;border-radius:5px;background:var(--text4)}
+.pb-r.sf .pb-t i{background:var(--green)}.pb-r.pc .pb-t i{background:var(--blue)}.pb-r.st .pb-t i{background:var(--amber)}
+.pb-r b{font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums;color:var(--text);text-align:right;white-space:nowrap}.pb-r b.dn{color:var(--red)}
+.pb-r small{font-size:12px;color:var(--text3);line-height:16px}
+.pj-more summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--blue);padding:4px 0}
+.pj-scroll{overflow-x:auto}
+.bc-chip.nt b{color:var(--text)}
+.rep-kpis .rk.hero .rk-v{font-size:clamp(21px,2.1vw,31px)}
+.po-body .mi-box{width:calc(50% - 8px)}
+@media(max-width:820px){.po-body .mi-box{width:100%}}
+@media(max-width:900px){.scr-h{flex-wrap:wrap;gap:8px}.scr-t{flex:1 1 100%}.scr-dots{margin-left:0}.scr-verd{white-space:normal}
+  .pb-r{grid-template-columns:84px minmax(60px,1fr) auto}.pb-r small{grid-column:2/-1;margin-top:-4px}}
+@media(max-width:620px){.scr-goals{grid-template-columns:1fr}}
+#rep-table{min-width:0}
+.pb{padding:0 14px}.pj-more,.pj-note{margin-left:14px;margin-right:14px}
+.pb-r{grid-template-columns:96px minmax(80px,1fr) 118px minmax(0,380px)}
+@media(max-width:900px){.pb-r{grid-template-columns:92px minmax(60px,1fr) 112px}}
+.pj-m-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* v8.2 — import: two boxes that really sit side by side, and the verdict and buttons always in view */
+.mi-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.po-body .mi-two .mi-box,.po-body .mi-two .mi-box+.mi-box{display:block;width:auto;margin:0;min-width:0}
+.mi-foot{flex:none;padding:12px 18px 14px;border-top:1px solid var(--border);background:var(--bg2);border-radius:0 0 13px 13px}
+.mi-foot .mi-warn{margin:0 0 8px}
+.mi-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#month-import-overlay .po-body{overflow-y:auto;min-height:0;flex:1 1 auto}
+@media(max-width:640px){.mi-two{grid-template-columns:1fr}}
+
+/* v8.2 — from the smoothness review. A hidden forecast really is hidden: it used to stay on every other month */
+#rep-projbar[style*="display: none"]{display:none!important}
+.no-tr,.no-tr *,.no-tr *::before,.no-tr *::after{transition:none!important}
+/* pop-ups: the panel is solid at once, only the shade behind it fades */
+.overlay.open{animation:ovIn .14s ease-out}
+@keyframes ovIn{from{background-color:transparent}}
+.overlay .popout{animation:none}
+.bchart .bc-line{animation-duration:.24s}
+.bc-area{animation-duration:.24s;animation-delay:0s}.bc-dot{animation-duration:.18s;animation-delay:0s}
+.overlay[data-seen] .bc-line{animation:none!important;stroke-dashoffset:0!important}
+.overlay[data-seen] .bc-area,.overlay[data-seen] .bc-dot{animation:none!important;opacity:1!important}
+#page-report [data-kb]:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.nd-d{grid-column:1/-1}.nd-d summary{cursor:pointer;color:var(--blue);font-weight:600;list-style:none}.nd-d summary::-webkit-details-marker{display:none}
+.nd-d[open] summary{color:var(--text3)}.nd-0{font-style:normal;color:var(--red)}
+@media(max-width:820px){.nd{grid-template-columns:1fr}.nd-l a{white-space:normal}.rx-b{grid-template-columns:minmax(0,1fr)!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+.nd-h a{color:inherit;cursor:pointer}.nd-all{display:inline-block;margin-top:7px;font-size:12.5px;font-weight:600;color:var(--blue);cursor:pointer}
+
+/* v8.2 — a long season tag ends in … instead of printing over the next column */
+.rn-meta{max-width:100%}
+.rn-meta .rn-season{flex-shrink:1;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#rep-conflict-overlay .po-h{display:flex;justify-content:space-between;gap:16px;padding:18px 20px 12px}
+#rep-conflict-overlay .po-b{padding:4px 20px 14px}
+#rep-conflict-overlay .po-f{display:flex;align-items:center;gap:10px;padding:12px 20px 18px}
+#rep-conflict-overlay .po-x{background:none;border:0;color:var(--text3);font-size:20px;line-height:1;cursor:pointer;align-self:flex-start}
