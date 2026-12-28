@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BDL Hub — Ads &amp; Monthly Report v8.0</title>
+<title>BDL Hub — Ads &amp; Monthly Report v8.3</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=v8.0">
+<link rel="stylesheet" href="css/app.css?v=v8.3">
 </head>
 <body>
 
@@ -61,7 +61,7 @@
 </div>
 
 <div class="topbar">
-  <div class="logo"><div class="logo-mark">B</div>BDL&nbsp;Hub <span class="logo-ver">v8.0</span></div>
+  <div class="logo"><div class="logo-mark">B</div>BDL&nbsp;Hub <span class="logo-ver">v8.3</span></div>
   <div class="nav" id="topnav">
     <button class="nav-btn active" data-p="home">Home</button>
     <button class="nav-btn" data-p="ads">Ads<span class="badge" id="nav-overdue-ads" style="display:none;background:var(--red);color:#fff;border:none"></span></button>
@@ -224,12 +224,12 @@
     <select class="sel" id="rep-sortsel" onchange="repSortBy(this.value)" title="Sort the table" style="min-width:150px"></select>
     <button class="btn-sm" onclick="repFlipSort()" id="rep-sortdir" title="Reverse the order">↓</button>
     <button class="btn-sm" onclick="openCompare()">Compare products</button>
-    <button class="btn-sm" onclick="openRepLosers()">Losing money</button>
     <div class="cmwrap">
       <button class="btn-sm" id="rep-morebtn" onclick="repMoreMenu()">More ▾</button>
       <div class="colmenu" id="rep-moremenu"></div>
     </div>
   </div>
+  <div id="rep-keyline" class="rep-key"></div>
   <div id="rep-impchg" hidden></div>
   <div id="rep-sameday" hidden></div>
   <div id="rep-gone" hidden></div>
@@ -960,7 +960,7 @@
   </div>
 </div>
 
-<script src="js/app.js?v=v8.0"></script>
+<script src="js/app.js?v=v8.3"></script>
 
 <!-- ════════ GLOBAL LOG CHANGE MODAL ════════ -->
 
@@ -1579,15 +1579,16 @@
         <div id="mi-days-note" class="mi-pm-note"></div>
       </div>
 
+      <div class="mi-two">
       <div class="mi-box">
         <div class="mi-h"><span class="mi-n">1</span><b>Sales &amp; profit report</b><span class="mi-hint">SellerToolKit — Monthly Sales by ASIN</span></div>
         <label class="mi-drop" id="mi-sales-drop"
           ondragover="event.preventDefault();this.classList.add('over')"
           ondragleave="this.classList.remove('over')"
           ondrop="event.preventDefault();this.classList.remove('over');miDrop('sales',event)">
-          <input type="file" id="mi-sales-file" accept=".xlsx,.xlsm,.csv,.txt,.tsv" onchange="miTakeFile('sales',this)" hidden>
+          <input type="file" id="mi-sales-file" accept=".xlsx,.xlsm,.csv,.txt,.tsv" multiple onchange="miTakeFile('sales',this)" hidden>
           <span class="mi-drop-ic">⬆</span>
-          <span><b>Choose file</b> or drag it here<span class="mi-drop-s">.xlsx · .csv · .txt</span></span>
+          <span><b>Choose files</b> or drag them here<span class="mi-drop-s">Both at once is fine, each goes to the right box</span></span>
         </label>
         <details class="mi-paste"><summary>…or paste it instead</summary>
           <textarea class="input mi-ta" id="mi-sales-text" placeholder="Paste the rows, including the header row" oninput="miTakePaste('sales',this.value)"></textarea>
@@ -1601,9 +1602,9 @@
           ondragover="event.preventDefault();this.classList.add('over')"
           ondragleave="this.classList.remove('over')"
           ondrop="event.preventDefault();this.classList.remove('over');miDrop('ads',event)">
-          <input type="file" id="mi-ads-file" accept=".xlsx,.xlsm,.csv,.txt,.tsv" onchange="miTakeFile('ads',this)" hidden>
+          <input type="file" id="mi-ads-file" accept=".xlsx,.xlsm,.csv,.txt,.tsv" multiple onchange="miTakeFile('ads',this)" hidden>
           <span class="mi-drop-ic">⬆</span>
-          <span><b>Choose file</b> or drag it here<span class="mi-drop-s">.xlsx · .csv · .txt</span></span>
+          <span><b>Choose files</b> or drag them here<span class="mi-drop-s">Both at once is fine, each goes to the right box</span></span>
         </label>
         <details class="mi-paste"><summary>…or paste it instead</summary>
           <textarea class="input mi-ta" id="mi-ads-text" placeholder="Paste the rows, including the header row" oninput="miTakePaste('ads',this.value)"></textarea>
@@ -1611,14 +1612,17 @@
         <div class="mi-state" id="mi-ads-state"></div>
       </div>
 
-      <div id="mi-warn" style="display:none"></div>
+      </div>
       <div id="mi-preview" style="font-size:13px;line-height:1.6;min-height:18px;margin-top:10px"></div>
-      <div style="display:flex;gap:8px;align-items:center;margin-top:11px">
+    </div>
+    <div class="mi-foot">
+      <div id="mi-warn" style="display:none"></div>
+      <div class="mi-acts">
         <button class="btn ghost" onclick="miStartOver()" title="Clear both reports and begin again">Start over</button>
         <span id="mi-status" style="font-size:12px"></span>
         <span id="mi-steps" style="display:flex;align-items:center;flex:1;flex-wrap:wrap"></span>
         <label class="mi-prev" title="Work out every number exactly as a real import would, but write nothing — not to Supabase, not to this browser. A refresh throws it away.">
-          <input type="checkbox" id="mi-preview-only"> Preview only — don’t save
+          <input type="checkbox" id="mi-preview-only" onchange="miBtn()"> Preview only — don’t save
         </label>
         <button class="btn ghost" onclick="closeMonthImport()">Cancel</button>
         <button class="btn" id="mi-import-btn" onclick="miImport()">Import month</button>
